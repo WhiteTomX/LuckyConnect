@@ -13,7 +13,9 @@ android {
         applicationId = "de.whitetom.luckyconnect"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
+        // CI passes -PversionCode=<run number> so published APKs have increasing
+        // version codes. Local builds fall back to 1.
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
