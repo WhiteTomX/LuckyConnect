@@ -11,6 +11,8 @@ sealed interface MainUiState {
         val favoriteGroupIds: List<Long> = emptyList(),
         val selectedGroup: ContactGroup? = null,
         val isGroupMenuExpanded: Boolean = false,
+        /** true = no-repeat rotation per group, false = pure random. */
+        val avoidRepeats: Boolean = true,
     ) : MainUiState
 }
 

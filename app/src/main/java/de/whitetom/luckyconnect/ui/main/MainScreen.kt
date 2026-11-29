@@ -61,6 +61,8 @@ fun MainRoute(
         onSelectRandomContact = viewModel::pickRandomContact,
         onSelectFromFavorite = viewModel::pickRandomFromGroup,
         onToggleFavorite = viewModel::toggleFavorite,
+        onAvoidRepeatsChange = viewModel::setAvoidRepeats,
+        onResetRotation = viewModel::resetRotation,
     )
 }
 
@@ -73,6 +75,8 @@ fun MainScreen(
     onSelectRandomContact: () -> Unit,
     onSelectFromFavorite: (ContactGroup) -> Unit,
     onToggleFavorite: (ContactGroup) -> Unit,
+    onAvoidRepeatsChange: (Boolean) -> Unit,
+    onResetRotation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
@@ -84,6 +88,8 @@ fun MainScreen(
             onSelectRandomContact = onSelectRandomContact,
             onSelectFromFavorite = onSelectFromFavorite,
             onToggleFavorite = onToggleFavorite,
+            onAvoidRepeatsChange = onAvoidRepeatsChange,
+            onResetRotation = onResetRotation,
             modifier = modifier,
         )
     }
@@ -112,6 +118,8 @@ private fun SuccessContent(
     onSelectRandomContact: () -> Unit,
     onSelectFromFavorite: (ContactGroup) -> Unit,
     onToggleFavorite: (ContactGroup) -> Unit,
+    onAvoidRepeatsChange: (Boolean) -> Unit,
+    onResetRotation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -157,6 +165,14 @@ private fun SuccessContent(
             groups = uiState.groups,
             onSelectRandomContact = onSelectRandomContact,
         )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        RotationSettings(
+            avoidRepeats = uiState.avoidRepeats,
+            onAvoidRepeatsChange = onAvoidRepeatsChange,
+            onResetRotation = onResetRotation,
+        )
     }
 }
 
@@ -171,6 +187,8 @@ private fun MainScreenLoadingPreview() {
             onSelectRandomContact = {},
             onSelectFromFavorite = {},
             onToggleFavorite = {},
+            onAvoidRepeatsChange = {},
+            onResetRotation = {},
         )
     }
 }
@@ -195,6 +213,8 @@ private fun MainScreenSuccessPreview() {
             onSelectRandomContact = {},
             onSelectFromFavorite = {},
             onToggleFavorite = {},
+            onAvoidRepeatsChange = {},
+            onResetRotation = {},
         )
     }
 }

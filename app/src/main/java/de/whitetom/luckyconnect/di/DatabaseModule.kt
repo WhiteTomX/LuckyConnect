@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import de.whitetom.luckyconnect.data.local.AppDatabase
 import de.whitetom.luckyconnect.data.local.FavoritesDao
+import de.whitetom.luckyconnect.data.local.PickedContactsDao
 import javax.inject.Singleton
 
 @Module
@@ -22,8 +23,14 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "luckyconnect_database",
-        ).build()
+        )
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
+            .build()
 
     @Provides
     fun provideFavoritesDao(database: AppDatabase): FavoritesDao = database.favoritesDao()
+
+    @Provides
+    fun providePickedContactsDao(database: AppDatabase): PickedContactsDao =
+        database.pickedContactsDao()
 }
