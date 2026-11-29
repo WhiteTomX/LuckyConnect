@@ -1,10 +1,26 @@
 version: 2
 updates:
-  # Keeps SHA-pinned actions (and their version comments) up to date.
+  # GitHub Actions used by the workflows. Keeps SHA pins and their version comments current.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci
     groups:
       github-actions:
         patterns: ["*"]
+
+  # App dependencies and plugins (gradle/libs.versions.toml, build.gradle.kts)
+  # plus the Gradle wrapper (gradle/wrapper/gradle-wrapper.properties).
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: deps
+    open-pull-requests-limit: 10
+    groups:
+      # Minor and patch bumps in one PR; major versions get their own PRs for separate review.
+      gradle-minor-patch:
+        update-types: [minor, patch]
