@@ -21,6 +21,18 @@ updates:
       prefix: deps
     open-pull-requests-limit: 10
     groups:
-      # Minor and patch bumps in one PR; major versions get their own PRs for separate review.
+      # The build toolchain has to move together: Hilt's plugin needs a minimum AGP,
+      # AGP needs a minimum Gradle, and Compose/KSP need a matching Kotlin. Bumped one
+      # at a time these PRs can't build, so they come as one PR, majors included.
+      # A dependency joins the first group it matches, so this one comes first.
+      toolchain:
+        patterns:
+          - "gradle-wrapper"
+          - "com.android.*"
+          - "org.jetbrains.kotlin*"
+          - "com.google.devtools.ksp*"
+          - "com.google.dagger*"
+          - "androidx.compose*"
+      # Other minor and patch bumps in one PR; major versions get their own PRs for separate review.
       gradle-minor-patch:
         update-types: [minor, patch]
