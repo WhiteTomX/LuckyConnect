@@ -1,4 +1,4 @@
-package de.whitetom.luckyconnect.database
+package de.whitetom.luckyconnect.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey

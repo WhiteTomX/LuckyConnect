@@ -1,4 +1,4 @@
-package de.whitetom.luckyconnect.database
+package de.whitetom.luckyconnect.data.local
 
 import androidx.room.Dao
 import androidx.room.Delete
