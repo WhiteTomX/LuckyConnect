@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Lucky Connect</string>
+    <string name="avoid_repeats">Avoid repeats</string>
+    <string name="avoid_repeats_on_summary">Everyone in a group is picked once before anyone is picked again</string>
+    <string name="avoid_repeats_off_summary">Pure random: the same contact can come up again right away</string>
+    <string name="reset_rotation">Reset rotation of selected group</string>
 </resources>

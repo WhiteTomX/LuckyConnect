@@ -4,17 +4,22 @@ import app.cash.turbine.test
 import de.whitetom.luckyconnect.MainDispatcherRule
 import de.whitetom.luckyconnect.data.model.ContactGroup
 import de.whitetom.luckyconnect.data.model.PickableContact
+import de.whitetom.luckyconnect.domain.ContactPicker
 import de.whitetom.luckyconnect.testing.FakeContactsRepository
 import de.whitetom.luckyconnect.testing.FakeFavoritesRepository
+import de.whitetom.luckyconnect.testing.FakePickHistoryRepository
+import de.whitetom.luckyconnect.testing.FakeUserPreferencesRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.random.Random
 
 /**
  * [MainViewModel.uiState] is a `stateIn(..., SharingStarted.WhileSubscribed(5_000), ...)` flow:
@@ -42,7 +47,138 @@ class MainViewModelTest {
             groups = listOf(familyGroup, friendsGroup),
         ),
         favoritesRepository: FakeFavoritesRepository = FakeFavoritesRepository(),
-    ) = MainViewModel(contactsRepository, favoritesRepository)
+        pickHistoryRepository: FakePickHistoryRepository = FakePickHistoryRepository(),
+        userPreferencesRepository: FakeUserPreferencesRepository = FakeUserPreferencesRepository(),
+    ) = MainViewModel(
+        contactsRepository = contactsRepository,
+        favoritesRepository = favoritesRepository,
+        pickHistoryRepository = pickHistoryRepository,
+        userPreferencesRepository = userPreferencesRepository,
+        contactPicker = ContactPicker(Random(42)),
+    )
+
+    // Fixture for rotation tests: carol, dave and erin are in Family; carol is also in Friends.
+    private val carol = PickableContact(id = 30L, groupIds = listOf(familyGroup.id, friendsGroup.id))
+    private val dave = PickableContact(id = 40L, groupIds = listOf(familyGroup.id))
+    private val erin = PickableContact(id = 50L, groupIds = listOf(familyGroup.id))
+
+    private fun rotationContactsRepository() = FakeContactsRepository(
+        contacts = listOf(carol, dave, erin, bob),
+        groups = listOf(familyGroup, friendsGroup),
+    )
+
+    @Test
+    fun `avoid repeats picks everyone in the group once, then resets without repeating the last`() = runTest {
+        val history = FakePickHistoryRepository()
+        val viewModel = createViewModel(
+            contactsRepository = rotationContactsRepository(),
+            pickHistoryRepository = history,
+        )
+
+        viewModel.events.test {
+            viewModel.onGroupSelected(familyGroup)
+            val firstRotation = List(3) {
+                viewModel.pickRandomContact()
+                (awaitItem() as MainEvent.OpenContact).contactId
+            }
+            assertEquals(setOf(carol.id, dave.id, erin.id), firstRotation.toSet())
+
+            viewModel.pickRandomContact()
+            val firstOfNextRotation = (awaitItem() as MainEvent.OpenContact).contactId
+            assertNotEquals(firstRotation.last(), firstOfNextRotation)
+            // The old rotation was cleared and the new one contains only this pick.
+            assertEquals(listOf(firstOfNextRotation), history.picks(familyGroup.id))
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `rotation is tracked per group, not globally`() = runTest {
+        val history = FakePickHistoryRepository()
+        val viewModel = createViewModel(
+            contactsRepository = rotationContactsRepository(),
+            pickHistoryRepository = history,
+        )
+
+        viewModel.events.test {
+            // Use up the whole Family rotation, which includes carol.
+            repeat(3) {
+                viewModel.pickRandomFromGroup(familyGroup)
+                awaitItem()
+            }
+            assertEquals(3, history.picks(familyGroup.id).size)
+
+            // Friends has its own rotation: carol (picked in Family) is still available there.
+            assertTrue(history.picks(friendsGroup.id).isEmpty())
+            val friendsPicks = List(2) {
+                viewModel.pickRandomFromGroup(friendsGroup)
+                (awaitItem() as MainEvent.OpenContact).contactId
+            }
+            assertEquals(setOf(carol.id, bob.id), friendsPicks.toSet())
+            // ...and picking in Friends didn't touch the Family rotation.
+            assertEquals(3, history.picks(familyGroup.id).size)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `pure random mode does not record any picks`() = runTest {
+        val history = FakePickHistoryRepository()
+        val viewModel = createViewModel(
+            contactsRepository = rotationContactsRepository(),
+            pickHistoryRepository = history,
+            userPreferencesRepository = FakeUserPreferencesRepository(initialAvoidRepeats = false),
+        )
+
+        viewModel.events.test {
+            repeat(5) {
+                viewModel.pickRandomFromGroup(familyGroup)
+                val pick = awaitItem() as MainEvent.OpenContact
+                assertTrue(pick.contactId in setOf(carol.id, dave.id, erin.id))
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertTrue(history.picks(familyGroup.id).isEmpty())
+    }
+
+    @Test
+    fun `setAvoidRepeats flows through to ui state`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            assertTrue((awaitItem() as MainUiState.Success).avoidRepeats)
+
+            viewModel.setAvoidRepeats(false)
+            assertFalse((awaitItem() as MainUiState.Success).avoidRepeats)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `resetRotation clears only the selected group's rotation`() = runTest {
+        val history = FakePickHistoryRepository()
+        val viewModel = createViewModel(
+            contactsRepository = rotationContactsRepository(),
+            pickHistoryRepository = history,
+        )
+
+        viewModel.events.test {
+            viewModel.pickRandomFromGroup(familyGroup)
+            awaitItem()
+            viewModel.pickRandomFromGroup(friendsGroup)
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.onGroupSelected(familyGroup)
+        viewModel.resetRotation()
+
+        assertTrue(history.picks(familyGroup.id).isEmpty())
+        assertEquals(1, history.picks(friendsGroup.id).size)
+    }
 
     @Test
     fun `uiState becomes Success with loaded groups`() = runTest {
